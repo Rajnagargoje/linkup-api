@@ -20,6 +20,12 @@ public class ChatRelationshipPolicy {
     public boolean hiddenFromDiscovery(String viewer, String target) {
         return blocked(viewer, target) || reports.existsByReporterAndTarget(viewer, target);
     }
+    public java.util.Set<String> hiddenTargets(String viewer, java.util.Collection<String> targets) {
+        if (targets == null || targets.isEmpty()) return java.util.Set.of();
+        var hidden = new java.util.HashSet<>(blocks.blockedTargets(viewer, targets));
+        hidden.addAll(reports.reportedTargets(viewer, targets));
+        return hidden;
+    }
     public boolean friends(String a, String b) {
         if (!a.startsWith("u:") || !b.startsWith("u:")) return false;
         String left = a.substring(2), right = b.substring(2);

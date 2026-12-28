@@ -20,7 +20,12 @@ import java.util.UUID;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "users")
+@Table(name = "users", indexes = {
+        @Index(name = "idx_users_discovery", columnList = "location_visible,is_active,is_banned,is_deleted,created_at"),
+        @Index(name = "idx_users_lat_lng", columnList = "latitude,longitude"),
+        @Index(name = "idx_users_geohash", columnList = "geohash"),
+        @Index(name = "idx_users_online_updated", columnList = "online,updated_at")
+})
 public class User {
 
     @Id

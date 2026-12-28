@@ -1,0 +1,7 @@
+# Set LINKUP_DOMAIN in the shell environment used to start Caddy,
+# for example: LINKUP_DOMAIN=api.example.com caddy run --config ./Caddyfile
+# The domain's DNS A record must point to the Oracle VM public IP.
+{$LINKUP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8081
+}

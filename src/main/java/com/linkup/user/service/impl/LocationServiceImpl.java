@@ -104,11 +104,11 @@ public class LocationServiceImpl implements LocationService {
                 .orElseThrow(() ->
                         new RuntimeException("User not found")
                 );
-        List<Long> connectedUserIds =
+        java.util.Set<Long> connectedUserIds = new java.util.HashSet<>(
                 connectionRepository.findConnectedUserIds(
                         currentUser.getId(),
                         ConnectionStatus.ACCEPTED
-                );
+                ));
 
         // Check current user's location
         if (currentUser.getLatitude() == null ||
@@ -121,10 +121,16 @@ public class LocationServiceImpl implements LocationService {
         }
 
 
-        // Get users who have enabled location visibility
-        List<User> users =
-                userRepository
-                        .findByLocationVisibleTrueAndLatitudeIsNotNullAndLongitudeIsNotNullAndIsDeletedFalseAndIsBannedFalse();
+        // Bounding-box prefilter in SQL (indexed latitude/longitude), then
+        // exact haversine in memory. Cap candidates to protect 512MB RAM.
+        double latDelta = radiusKm / 111.32;
+        double lngDelta = radiusKm / (111.32 * Math.max(0.01, Math.cos(Math.toRadians(currentUser.getLatitude()))));
+        List<User> users = userRepository.findNearbyCandidates(
+                Math.max(-90, currentUser.getLatitude() - latDelta),
+                Math.min(90, currentUser.getLatitude() + latDelta),
+                Math.max(-180, currentUser.getLongitude() - lngDelta),
+                Math.min(180, currentUser.getLongitude() + lngDelta),
+                org.springframework.data.domain.PageRequest.of(0, 500));
 
 
         List<NearbyPersonResponse> nearbyPeople =
@@ -135,8 +141,14 @@ public class LocationServiceImpl implements LocationService {
         // CALCULATE DISTANCE FOR EACH USER
         // ========================================================
 
+        var targetIds = users.stream().map(u -> "u:" + u.getPublicId()).toList();
+        var hidden = chatPolicy.hiddenTargets("u:" + currentUser.getPublicId(), targetIds);
+        var pairKeys = users.stream().map(u -> pairKey(currentUser.getPublicId(), u.getPublicId())).toList();
+        var connectionsByPair = new java.util.HashMap<String, com.linkup.user.entity.Connection>();
+        if (!pairKeys.isEmpty()) connectionRepository.findByPairKeyIn(pairKeys)
+                .forEach(c -> connectionsByPair.put(c.getPairKey(), c));
         for (User user : users) {
-            if (chatPolicy.hiddenFromDiscovery("u:" + currentUser.getPublicId(), "u:" + user.getPublicId()) || !Boolean.TRUE.equals(user.getIsActive())) continue;
+            if (hidden.contains("u:" + user.getPublicId()) || !Boolean.TRUE.equals(user.getIsActive())) continue;
 
             // Don't show current user
             if (user.getId().equals(currentUser.getId())) {
@@ -157,11 +169,8 @@ public class LocationServiceImpl implements LocationService {
                     user.getLongitude()
             );
 
-            String connectionStatus =
-                    getConnectionStatus(
-                            currentUser,
-                            user
-                    );
+            String connectionStatus = connectionStatus(
+                    connectionsByPair.get(pairKey(currentUser.getPublicId(), user.getPublicId())), currentUser);
 
 
             // Check radius
@@ -198,7 +207,7 @@ public class LocationServiceImpl implements LocationService {
         );
 
 
-        return nearbyPeople;
+        return nearbyPeople.size() > 100 ? nearbyPeople.subList(0, 100) : nearbyPeople;
     }
 
 
@@ -264,53 +273,17 @@ public class LocationServiceImpl implements LocationService {
         return EARTH_RADIUS_KM * c;
     }
 
-    private String getConnectionStatus(
-            User currentUser,
-            User targetUser
-    ) {
+    private String pairKey(String a, String b) {
+        return a.compareTo(b) < 0 ? a + ":" + b : b + ":" + a;
+    }
 
-        String currentPublicId =
-                currentUser.getPublicId();
-
-        String targetPublicId =
-                targetUser.getPublicId();
-
-        String pairKey;
-
-        if (currentPublicId.compareTo(targetPublicId) < 0) {
-            pairKey =
-                    currentPublicId + ":" + targetPublicId;
-        } else {
-            pairKey =
-                    targetPublicId + ":" + currentPublicId;
+    private String connectionStatus(com.linkup.user.entity.Connection connection, User currentUser) {
+        if (connection == null) return "NONE";
+        if (connection.getStatus() == ConnectionStatus.ACCEPTED) return "CONNECTED";
+        if (connection.getStatus() == ConnectionStatus.PENDING) {
+            return connection.getSender().getId().equals(currentUser.getId())
+                    ? "REQUEST_SENT" : "REQUEST_RECEIVED";
         }
-
-        return connectionRepository
-                .findByPairKey(pairKey)
-                .map(connection -> {
-
-                    if (connection.getStatus()
-                            == ConnectionStatus.ACCEPTED) {
-
-                        return "CONNECTED";
-                    }
-
-                    if (connection.getStatus()
-                            == ConnectionStatus.PENDING) {
-
-                        if (connection.getSender()
-                                .getId()
-                                .equals(currentUser.getId())) {
-
-                            return "REQUEST_SENT";
-                        }
-
-                        return "REQUEST_RECEIVED";
-                    }
-
-                    return "NONE";
-
-                })
-                .orElse("NONE");
+        return "NONE";
     }
 }

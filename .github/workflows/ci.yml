@@ -22,3 +22,54 @@ jobs:
           cache: maven
       - name: Run backend tests
         run: mvn -B test
+
+  memory-512:
+    name: 512MB container memory check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: linkup
+          POSTGRES_USER: linkup
+          POSTGRES_PASSWORD: linkup
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U linkup -d linkup"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t linkup-api:low-ram .
+      - name: Boot under 512MB and measure RSS
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name linkup-low-ram --memory=512m --memory-swap=512m --cpus=0.5 --network host -e PORT=18081 \
+            -e SPRING_PROFILES_ACTIVE=prod \
+            -e DATABASE_JDBC_URL='jdbc:postgresql://127.0.0.1:5432/linkup' \
+            -e DATABASE_USERNAME=linkup -e DATABASE_PASSWORD=linkup \
+            -e MONGODB_URI='mongodb://127.0.0.1:27017/linkup?serverSelectionTimeoutMS=1000&connectTimeoutMS=1000' \
+            -e JWT_SECRET=bGlua3VwLWNpLW9ubHktZHVtbXktc2VjcmV0LTAxMjM0NTY3ODlhYmNkZWY= \
+            -e CORS_ALLOWED_ORIGINS='https://localhost' \
+            -e CLOUDINARY_CLOUD_NAME=dummy -e CLOUDINARY_API_KEY=dummy -e CLOUDINARY_API_SECRET=dummy \
+            -e RESEND_API_KEY=dummy -e MAIL_FROM='no-reply@example.invalid' \
+            -e DDL_AUTO=none \
+            -e SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT=-1 \
+            -e MANAGEMENT_HEALTH_DB_ENABLED=false \
+            -e MANAGEMENT_HEALTH_MONGO_ENABLED=false \
+            linkup-api:low-ram
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:18081/actuator/health >/tmp/health.json 2>/dev/null; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' linkup-low-ram)" != "true" ]; then
+              docker inspect -f 'ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Error={{.State.Error}}' linkup-low-ram; docker logs linkup-low-ram; echo 'Container exited during boot'; exit 1;
+            fi
+            sleep 2
+          done
+          cat /tmp/health.json || true
+          docker stats --no-stream --format 'Container memory: {{.MemUsage}} ({{.MemPerc}}), CPU: {{.CPUPerc}}' linkup-low-ram
+          docker logs --tail=80 linkup-low-ram

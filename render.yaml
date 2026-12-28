@@ -1,0 +1,65 @@
+services:
+  - type: web
+    name: linkup-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: low-ram-512
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    autoDeploy: false
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: TOMCAT_MAX_THREADS
+        value: "20"
+      - key: TOMCAT_MIN_SPARE_THREADS
+        value: "1"
+      - key: TOMCAT_MAX_CONNECTIONS
+        value: "200"
+      - key: DB_MAX_POOL_SIZE
+        value: "2"
+      - key: DB_MIN_IDLE
+        value: "0"
+      - key: DDL_AUTO
+        value: update
+      - key: UPLOAD_MAX_SIZE_MB
+        value: "3"
+      - key: LINKUP_PUSH_ENABLED
+        value: "false"
+      - key: LINKUP_AI_ENABLED
+        value: "false"
+      - key: LINKUP_AI_MAX_CONCURRENT
+        value: "2"
+      - key: DATABASE_JDBC_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: LINKUP_ADMIN_EMAILS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CREDENTIALS_BASE64
+        sync: false
+      - key: LINKUP_AI_API_KEY
+        sync: false
+      - key: LINKUP_AI_MODEL
+        sync: false
