@@ -60,17 +60,17 @@ class CloudDeploymentTest {
         assertTrue(Files.exists(protectedFile));
     }
 
-    @Test void brevoUsesHttpsApiAndDoesNotUseSmtp() {
+    @Test void resendUsesHttpsApiAndDoesNotUseSmtp() {
         ObjectProvider<JavaMailSender> smtp = mock(ObjectProvider.class);
-        var builder = RestClient.builder().baseUrl("https://api.brevo.com/v3");
+        var builder = RestClient.builder().baseUrl("https://api.resend.com");
         var server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("https://api.brevo.com/v3/smtp/email"))
-            .andExpect(header("api-key", "test-key"))
-            .andExpect(jsonPath("$.sender.email").value("sender@example.com"))
-            .andExpect(jsonPath("$.to[0].email").value("recipient@example.com"))
-            .andExpect(jsonPath("$.textContent").value("Verification code: 123456"))
+        server.expect(requestTo("https://api.resend.com/emails"))
+            .andExpect(header("Authorization", "Bearer test-key"))
+            .andExpect(jsonPath("$.from").value("LinkUp <sender@example.com>"))
+            .andExpect(jsonPath("$.to[0]").value("recipient@example.com"))
+            .andExpect(jsonPath("$.text").value("Verification code: 123456"))
             .andRespond(withSuccess());
-        var sender = new TransactionalEmailSender(smtp, builder.build(), "brevo", "test-key");
+        var sender = new TransactionalEmailSender(smtp, builder.build(), "resend", "test-key");
         sender.send(message());
         server.verify();
         verifyNoInteractions(smtp);
@@ -78,17 +78,17 @@ class CloudDeploymentTest {
 
     @Test void providerFailureDoesNotSilentlyFallBackToSmtp() {
         ObjectProvider<JavaMailSender> smtp = mock(ObjectProvider.class);
-        var builder = RestClient.builder().baseUrl("https://api.brevo.com/v3");
+        var builder = RestClient.builder().baseUrl("https://api.resend.com");
         var server = MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("https://api.brevo.com/v3/smtp/email")).andRespond(withServerError());
-        var sender = new TransactionalEmailSender(smtp, builder.build(), "brevo", "test-key");
+        server.expect(requestTo("https://api.resend.com/emails")).andRespond(withServerError());
+        var sender = new TransactionalEmailSender(smtp, builder.build(), "resend", "test-key");
         assertThrows(RuntimeException.class, () -> sender.send(message()));
         verifyNoInteractions(smtp);
     }
 
-    @Test void missingBrevoKeyFailsEarlyAndSmtpStillWorksLocally() {
+    @Test void missingResendKeyFailsEarlyAndSmtpStillWorksLocally() {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        assertThrows(IllegalStateException.class, () -> new TransactionalEmailSender(provider, RestClient.create(), "brevo", ""));
+        assertThrows(IllegalStateException.class, () -> new TransactionalEmailSender(provider, RestClient.create(), "resend", ""));
         var smtp = mock(JavaMailSender.class);
         when(provider.getIfAvailable()).thenReturn(smtp);
         var sender = new TransactionalEmailSender(provider, RestClient.create(), "smtp", "");

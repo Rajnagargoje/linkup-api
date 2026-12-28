@@ -49,7 +49,7 @@ class DiscoveryVisibilityTest {
     @Test void peopleHidesSelfBlockedAndReportedButKeepsOtherPeople() {
         User me = user(1, "me"), blocked = user(2, "blocked"), reported = user(3, "reported"), friend = user(4, "friend");
         when(users.findByUsername("me")).thenReturn(Optional.of(me));
-        when(users.findByIsActiveTrueAndIsBannedFalseAndIsDeletedFalse(any(Pageable.class)))
+        when(users.findByLocationVisibleTrueAndIsActiveTrueAndIsBannedFalseAndIsDeletedFalse(any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(me, blocked, reported, friend)));
         when(blocks.blocks("u:me", "u:blocked")).thenReturn(true);
         when(reports.existsByReporterAndTarget("u:me", "u:reported")).thenReturn(true);

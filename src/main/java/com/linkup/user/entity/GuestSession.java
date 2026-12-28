@@ -13,6 +13,8 @@ public class GuestSession {
     @Column(nullable = false, unique = true, length = 64) private String tokenHash;
     @Column(nullable = false, length = 30) private String displayName;
     @Column(nullable = false) private Instant expiresAt;
+    @Column(name = "age_confirmed_18_plus", nullable = false, columnDefinition = "boolean default false")
+    private Boolean ageConfirmed18Plus = false;
     private String accountPublicId;
     private Integer accountTokenVersion;
 }

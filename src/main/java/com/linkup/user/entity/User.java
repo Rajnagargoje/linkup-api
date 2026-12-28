@@ -189,6 +189,12 @@ public class User {
     @Column(nullable = false)
     private Boolean isBlocked = false;
 
+    /** Suspension is a timed ban; a ban has no expiry. */
+    public boolean isCurrentlyBanned() {
+        return Boolean.TRUE.equals(isBanned)
+                && (bannedUntil == null || bannedUntil.isAfter(LocalDateTime.now()));
+    }
+
     @Column(nullable = false)
     private Integer reportCount = 0;
 

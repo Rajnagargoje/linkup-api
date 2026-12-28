@@ -138,6 +138,9 @@ class RandomChatServiceTest {
         service.join(guest, "g", null);
         assertEquals("MATCHED", latest("a").get("type"));
         assertEquals(true, latest("a").get("partnerGuest"));
+        assertEquals("GUEST", latest("a").get("partnerKind"));
+        assertEquals(false, latest("a").get("isAi"));
+        assertEquals("Guest", latest("a").get("identityLabel"));
         service.connect(guest, "g", (String) latest("g").get("matchId"));
         assertEquals("REGISTER_REQUIRED", latest("g").get("type"));
         verifyNoInteractions(connections);

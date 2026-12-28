@@ -48,7 +48,12 @@ class RandomAiChatServiceTest {
     String ai(String name, String session) {
         service.join(() -> name, session, prefs); assertEquals(true, last(session, "WAITING").get("aiAvailable"));
         ReflectionTestUtils.invokeMethod(service, "fallback", session);
-        assertEquals("AI", last(session,"MATCHED").get("partnerKind")); return (String) last(session,"MATCHED").get("matchId");
+        assertEquals("AI", last(session,"MATCHED").get("partnerKind"));
+        assertEquals(true, last(session,"MATCHED").get("isAi"));
+        assertEquals(true, last(session,"MATCHED").get("aiCompanion"));
+        assertEquals(false, last(session,"MATCHED").get("partnerGuest"));
+        assertEquals("AI companion — fictional character", last(session,"MATCHED").get("identityLabel"));
+        return (String) last(session,"MATCHED").get("matchId");
     }
     @Test void timerFallbackIsDisclosedAndNeverCreatesAFriend() {
         ai("alice","a"); assertEquals("ai:aanya", last("a","MATCHED").get("partnerId"));
@@ -59,6 +64,8 @@ class RandomAiChatServiceTest {
         verify(client, never()).reply(anyString(), any(), anyString(), anyList(), anyList());
     }
     @Test void oldClientsAndPeopleOnlyPreferencesNeverStartAi() {
+        assertEquals(false, new RandomChatService.Preferences("Hinglish", List.of()).aiFallback());
+        assertEquals(false, new RandomChatService.Preferences("Hinglish", List.of(), null).aiFallback());
         service.join("alice","a"); assertEquals(false,last("a","WAITING").get("aiAvailable"));
         // A timer cannot exist for this preference; invoke defensively too.
         ReflectionTestUtils.invokeMethod(service,"fallback","a");

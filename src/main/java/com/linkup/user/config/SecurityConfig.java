@@ -45,8 +45,8 @@ public class SecurityConfig {
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
 
-//    @Value("${cors.allowed-origins:http://localhost:5173}")
-//    private String allowedOrigins;
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:}")
+    private String allowedOrigins;
 
     @Autowired
     public SecurityConfig(@Lazy JwtAuthFilter jwtAuthFilter, @Lazy UserDetailsService userDetailsService, CustomAuthenticationEntryPoint customAuthenticationEntryPoint,
@@ -131,16 +131,21 @@ public class SecurityConfig {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOriginPatterns(List.of(
-                "http://localhost",
-                "http://localhost:*",
-                "https://localhost",
-                "https://localhost:*",
-                "capacitor://localhost",
-                "http://127.0.0.1",
-                "http://127.0.0.1:*",
-                "http://192.168.*.*:*"
-        ));
+        // Production origins come from CORS_ALLOWED_ORIGINS (exact origins,
+        // comma-separated). Only when unset do local-dev patterns apply, so a
+        // configured deployment never silently allows LAN/localhost origins.
+        java.util.List<String> configured = allowedOrigins == null ? List.of()
+                : java.util.Arrays.stream(allowedOrigins.split(","))
+                        .map(String::strip).filter(s -> !s.isBlank()).toList();
+        if (configured.isEmpty()) {
+            configuration.setAllowedOriginPatterns(List.of(
+                    "http://localhost", "http://localhost:*",
+                    "https://localhost", "https://localhost:*",
+                    "capacitor://localhost",
+                    "http://127.0.0.1", "http://127.0.0.1:*"));
+        } else {
+            configuration.setAllowedOrigins(configured);
+        }
 
         configuration.setAllowedMethods(List.of(
                 "GET",
