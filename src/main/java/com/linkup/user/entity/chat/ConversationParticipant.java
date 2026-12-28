@@ -18,6 +18,10 @@ import java.time.LocalDateTime;
                                 "user_id"
                         }
                 )
+        },
+        indexes = {
+                @Index(name = "idx_participant_user", columnList = "user_id"),
+                @Index(name = "idx_participant_conversation", columnList = "conversation_id")
         }
 )
 @Getter

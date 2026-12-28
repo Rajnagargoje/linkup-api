@@ -211,10 +211,7 @@ public class ChatMessageServiceImpl
         );
 
         int safeSize =
-                Math.min(
-                        Math.max(size, 1),
-                        100
-                );
+                Math.min(Math.max(size, 1), 50);
 
         return messageRepository
                 .findByConversationIdOrderByCreatedAtDesc(

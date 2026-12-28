@@ -42,3 +42,4 @@ src/main/resources/application-local*
 *firebase-adminsdk*.json
 *service-account*.json
 secrets/
+!.env.oracle.example

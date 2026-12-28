@@ -12,8 +12,8 @@ public class PublicSettingsController {
     private final SettingsContent content;
     private final UserRepository users;
     public PublicSettingsController(SettingsContent content, UserRepository users) { this.content=content; this.users=users; }
-    @GetMapping("/api/public/settings") public SettingsContent.PublicConfig config() { return content.config(); }
-    @GetMapping("/api/public/legal/{kind}") public SettingsContent.LegalDocument document(@PathVariable String kind) { return content.document(kind); }
+    @GetMapping("/api/public/settings") public ResponseEntity<SettingsContent.PublicConfig> config() { return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic()).body(content.config()); }
+    @GetMapping("/api/public/legal/{kind}") public ResponseEntity<SettingsContent.LegalDocument> document(@PathVariable String kind) { return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic()).body(content.document(kind)); }
     @GetMapping(value="/privacy-policy",produces=MediaType.TEXT_HTML_VALUE) public ResponseEntity<String> privacy() { return legal("privacy"); }
     @GetMapping(value="/terms",produces=MediaType.TEXT_HTML_VALUE) public ResponseEntity<String> terms() { return legal("terms"); }
     @GetMapping(value="/account-deletion",produces=MediaType.TEXT_HTML_VALUE) public ResponseEntity<String> deletion() { return legal("deletion"); }

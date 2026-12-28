@@ -2,13 +2,6 @@ package com.linkup.user.config;
 
 
 import com.linkup.user.filter.JwtAuthFilter;
-import io.swagger.v3.oas.models.Components;
-import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.info.Contact;
-import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
-import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,22 +50,6 @@ public class SecurityConfig {
         this.customAccessDeniedHandler = customAccessDeniedHandler;
     }
 
-    private SecurityScheme createAPIKeyScheme() {
-        logger.info("Creating API key scheme for JWT authentication");
-        return new SecurityScheme().type(SecurityScheme.Type.HTTP).bearerFormat("JWT").scheme("bearer");
-    }
-
-    @Bean
-    public OpenAPI openAPI() {
-        logger.info("Configuring OpenAPI documentation");
-        return new OpenAPI().addSecurityItem(new SecurityRequirement().addList("Bearer Authentication"))
-                .components(new Components().addSecuritySchemes("Bearer Authentication", createAPIKeyScheme()))
-                .info(new Info().title("LINKUP - RANDOM CHAT APPLICATION").description("Strangers can connect and chat here.").version("1.0")
-                        .contact(new Contact().name("Ganesh").email("gn7057@gmail.com")
-                                .url("Upcoming"))
-                        .license(new License().name("License of API").url("Coming soon")));
-    }
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         logger.info("Configuring HTTP security filter chain");
@@ -82,8 +59,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(
                         auth -> auth
                                 .requestMatchers("/api/moderation/**").hasAuthority("ADMIN")
-                                .requestMatchers("/swagger-ui/**", "/swagger-resources/*", "/v3/api-docs/**",
-                                        "/api/user/register", "/api/user/login", "/api/user/check-username",
+                                .requestMatchers("/api/user/register", "/api/user/login", "/api/user/check-username",
                                         "/api/auth/session/login", "/api/auth/session/register",
                                         "/api/auth/session/refresh", "/api/auth/session/logout",
                                         "/api/random/guest", "/actuator/health", "/actuator/health/**",

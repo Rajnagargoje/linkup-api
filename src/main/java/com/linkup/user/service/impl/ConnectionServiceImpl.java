@@ -139,10 +139,9 @@ public class ConnectionServiceImpl implements ConnectionService {
         User currentUser = getUserByUsername(username);
 
         return connectionRepository
-                .findByReceiverAndStatusOrderByCreatedAtDesc(
-                        currentUser,
-                        ConnectionStatus.PENDING
-                )
+.findByReceiverAndStatusOrderByCreatedAtDesc(
+                        currentUser, ConnectionStatus.PENDING,
+                        org.springframework.data.domain.PageRequest.of(0, 100))
                 .stream()
                 .map(connection ->
                         toDTO(connection, currentUser)
@@ -159,10 +158,9 @@ public class ConnectionServiceImpl implements ConnectionService {
         User currentUser = getUserByUsername(username);
 
         return connectionRepository
-                .findBySenderAndStatusOrderByCreatedAtDesc(
-                        currentUser,
-                        ConnectionStatus.PENDING
-                )
+.findBySenderAndStatusOrderByCreatedAtDesc(
+                        currentUser, ConnectionStatus.PENDING,
+                        org.springframework.data.domain.PageRequest.of(0, 100))
                 .stream()
                 .map(connection ->
                         toDTO(connection, currentUser)
@@ -266,12 +264,10 @@ public class ConnectionServiceImpl implements ConnectionService {
         User currentUser = getUserByUsername(username);
 
         return connectionRepository
-                .findByStatusAndSenderOrStatusAndReceiver(
-                        ConnectionStatus.ACCEPTED,
-                        currentUser,
-                        ConnectionStatus.ACCEPTED,
-                        currentUser
-                )
+.findByStatusAndSenderOrStatusAndReceiver(
+                        ConnectionStatus.ACCEPTED, currentUser,
+                        ConnectionStatus.ACCEPTED, currentUser,
+                        org.springframework.data.domain.PageRequest.of(0, 200))
                 .stream()
                 .map(connection ->
                         toDTO(connection, currentUser)

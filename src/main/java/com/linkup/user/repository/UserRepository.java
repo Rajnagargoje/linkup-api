@@ -28,4 +28,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByPublicId(String publicId);
 
     List<User> findByLocationVisibleTrueAndLatitudeIsNotNullAndLongitudeIsNotNullAndIsDeletedFalseAndIsBannedFalse();
+    @org.springframework.data.jpa.repository.Query("select u from User u where u.locationVisible = true and u.isActive = true and u.isBanned = false and u.isDeleted = false and u.latitude between :minLat and :maxLat and u.longitude between :minLng and :maxLng order by u.online desc, u.updatedAt desc")
+    List<User> findNearbyCandidates(double minLat, double maxLat, double minLng, double maxLng, org.springframework.data.domain.Pageable pageable);
 }

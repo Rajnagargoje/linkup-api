@@ -16,6 +16,14 @@ public interface ConnectionRepository
         extends JpaRepository<Connection, Long> {
 
     Optional<Connection> findByPairKey(String pairKey);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"sender", "receiver"})
+    List<Connection> findByPairKeyIn(java.util.Collection<String> pairKeys);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"sender", "receiver"})
+    List<Connection> findByReceiverAndStatusOrderByCreatedAtDesc(User receiver, ConnectionStatus status, org.springframework.data.domain.Pageable pageable);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"sender", "receiver"})
+    List<Connection> findBySenderAndStatusOrderByCreatedAtDesc(User sender, ConnectionStatus status, org.springframework.data.domain.Pageable pageable);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"sender", "receiver"})
+    List<Connection> findByStatusAndSenderOrStatusAndReceiver(ConnectionStatus senderStatus, User sender, ConnectionStatus receiverStatus, User receiver, org.springframework.data.domain.Pageable pageable);
 
     List<Connection> findByReceiverAndStatusOrderByCreatedAtDesc(
             User receiver,
