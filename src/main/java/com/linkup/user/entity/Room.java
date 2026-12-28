@@ -20,6 +20,7 @@ public class Room {
 
     @Id
     private String id; // Mongo db : unique Identifier
+    @org.springframework.data.mongodb.core.index.Indexed(unique = true)
     private String roomId;
     private List<Message> messages = new ArrayList<>();
 

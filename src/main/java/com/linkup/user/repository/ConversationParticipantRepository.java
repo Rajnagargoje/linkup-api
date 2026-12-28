@@ -27,4 +27,8 @@ public interface ConversationParticipantRepository
     findByUserPublicIdOrderByConversationUpdatedAtDesc(
             String publicId
     );
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"conversation", "conversation.participants", "conversation.participants.user", "user"})
+    List<ConversationParticipant> findByUserPublicIdOrderByConversationUpdatedAtDesc(
+            String publicId, org.springframework.data.domain.Pageable pageable);
 }

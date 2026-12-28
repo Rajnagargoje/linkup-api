@@ -92,25 +92,38 @@ public class ConversationServiceImpl
         User currentUser =
                 getUserByUsername(currentUsername);
 
-        return participantRepository
+        var participants = participantRepository
                 .findByUserPublicIdOrderByConversationUpdatedAtDesc(
-                        currentUser.getPublicId()
-                )
-                .stream()
-                .filter(participant ->
-                        !participant.isArchived()
-                )
-                .map(participant ->
-                        mapToResponse(
-                                participant.getConversation(),
-                                currentUser
-                        )
-                )
+                        currentUser.getPublicId(),
+                        org.springframework.data.domain.PageRequest.of(0, 100))
+                .stream().filter(participant -> !participant.isArchived()).toList();
+        var friendIds = participants.stream()
+                .flatMap(participant -> participant.getConversation().getParticipants().stream())
+                .map(participant -> participant.getUser().getPublicId())
+                .filter(id -> !id.equals(currentUser.getPublicId())).distinct().toList();
+        var hidden = chatPolicy.hiddenTargets("u:" + currentUser.getPublicId(),
+                friendIds.stream().map(id -> "u:" + id).toList());
+        var pairKeys = friendIds.stream().map(id -> currentUser.getPublicId().compareTo(id) < 0
+                ? currentUser.getPublicId() + ":" + id : id + ":" + currentUser.getPublicId()).toList();
+        var friendSet = new java.util.HashSet<String>();
+        if (!pairKeys.isEmpty()) connectionRepository.findByPairKeyIn(pairKeys).stream()
+                .filter(c -> c.getStatus() == com.linkup.user.utils.ConnectionStatus.ACCEPTED)
+                .forEach(c -> {
+                    friendSet.add(c.getSender().getPublicId());
+                    friendSet.add(c.getReceiver().getPublicId());
+                });
+        var unread = new java.util.HashMap<Long, Long>();
+        chatMessageRepository.countUnreadByConversation(currentUser.getPublicId())
+                .forEach(row -> unread.put((Long) row[0], (Long) row[1]));
+        var introCounts = new java.util.HashMap<String, Long>();
+        chatMessageRepository.countDirectByRecipient(currentUser.getPublicId())
+                .forEach(row -> introCounts.put((String) row[0], (Long) row[1]));
+        return participants.stream()
+                .map(participant -> mapToResponse(participant.getConversation(), currentUser,
+                        unread.getOrDefault(participant.getConversation().getId(), 0L),
+                        friendSet, introCounts))
                 .filter(conversation -> !"DIRECT".equals(conversation.type())
-                        || !chatPolicy.blocked(
-                                "u:" + currentUser.getPublicId(),
-                                "u:" + conversation.friendPublicId()
-                        ))
+                        || !hidden.contains("u:" + conversation.friendPublicId()))
                 .toList();
     }
 
@@ -309,9 +322,16 @@ public class ConversationServiceImpl
                 );
     }
 
+    private ConversationResponse mapToResponse(Conversation conversation, User currentUser) {
+        return mapToResponse(conversation, currentUser, null, null, null);
+    }
+
     private ConversationResponse mapToResponse(
             Conversation conversation,
-            User currentUser
+            User currentUser,
+            Long unreadOverride,
+            java.util.Set<String> friendSet,
+            java.util.Map<String, Long> introCounts
     ) {
 
         ConversationParticipant currentParticipant =
@@ -344,12 +364,11 @@ public class ConversationServiceImpl
                         );
 
 
-        long unreadCount =
-                chatMessageRepository.countUnreadMessages(
+        long unreadCount = unreadOverride != null ? unreadOverride
+                : chatMessageRepository.countUnreadMessages(
                         conversation.getId(),
                         currentUser.getPublicId(),
-                        currentParticipant.getLastReadMessageId()
-                );
+                        currentParticipant.getLastReadMessageId());
 
 
         return new ConversationResponse(
@@ -371,8 +390,11 @@ public class ConversationServiceImpl
                 currentParticipant.isMuted(),
                 currentParticipant.isArchived(),
                 currentParticipant.isPinned(),
-                chatPolicy.friends("u:" + currentUser.getPublicId(), "u:" + friend.getPublicId()),
-                (int) Math.max(0, 3 - chatMessageRepository.countBetween(currentUser.getPublicId(), friend.getPublicId()))
+                friendSet != null ? friendSet.contains(friend.getPublicId())
+                        : chatPolicy.friends("u:" + currentUser.getPublicId(), "u:" + friend.getPublicId()),
+                (int) Math.max(0, 3 - (introCounts != null
+                        ? introCounts.getOrDefault(friend.getPublicId(), 0L)
+                        : chatMessageRepository.countBetween(currentUser.getPublicId(), friend.getPublicId())))
         );
     }
 }

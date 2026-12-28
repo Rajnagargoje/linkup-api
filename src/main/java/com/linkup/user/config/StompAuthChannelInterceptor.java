@@ -78,7 +78,7 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
             User user = userOpt.get();
 
-            if (Boolean.TRUE.equals(user.getIsBanned()) || Boolean.TRUE.equals(user.getIsDeleted())
+            if (user.isCurrentlyBanned() || Boolean.TRUE.equals(user.getIsDeleted())
                     || !Boolean.TRUE.equals(user.getIsActive())) {
                 logger.warn("STOMP CONNECT rejected for disabled account: {}", username);
                 throw new BadCredentialsException("Account is not active");

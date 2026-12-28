@@ -49,7 +49,7 @@ class IntroductionLimitTest {
         verify(messages, never()).countBetween(anyString(), anyString());
     }
     @Test void blockStopsEvenAnExistingConversation() {
-        doThrow(new IllegalArgumentException("Unavailable")).when(policy).ensureContact(any(), any());
+        doThrow(new IllegalArgumentException("Unavailable")).when(policy).ensureDirectMessage(any(), any());
         assertThrows(IllegalArgumentException.class, () -> service.sendMessage("alice", new SendMessageRequest(1L,"hello",null)));
         verify(messages, never()).save(any());
     }

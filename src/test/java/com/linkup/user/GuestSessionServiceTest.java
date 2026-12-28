@@ -21,7 +21,7 @@ class GuestSessionServiceTest {
         service = new GuestSessionService(guests, users, policy);
     }
     @Test void issuesOpaqueTokenAndStoresOnlyHash() {
-        var credentials = service.create("  Visitor  ");
+        var credentials = service.create("  Visitor  ", true);
         var captor = org.mockito.ArgumentCaptor.forClass(GuestSession.class);
         verify(guests).save(captor.capture());
         assertEquals("Visitor", credentials.displayName());
@@ -29,16 +29,30 @@ class GuestSessionServiceTest {
         assertEquals(64, captor.getValue().getTokenHash().length());
         assertNotEquals(credentials.token(), captor.getValue().getTokenHash());
         assertTrue(credentials.expiresAt().isAfter(Instant.now()));
+        assertEquals(true, captor.getValue().getAgeConfirmed18Plus());
     }
     @Test void rejectsInvalidNamesAndExpiredGuestSessions() {
-        assertThrows(IllegalArgumentException.class, () -> service.create(" "));
-        assertThrows(IllegalArgumentException.class, () -> service.create("a\nb"));
+        assertThrows(IllegalArgumentException.class, () -> service.create("Visitor", null));
+        assertThrows(IllegalArgumentException.class, () -> service.create("Visitor", false));
+        assertThrows(IllegalArgumentException.class, () -> service.create(" ", true));
+        assertThrows(IllegalArgumentException.class, () -> service.create("a\nb", true));
         var guest = new GuestSession(); guest.setId("id"); guest.setExpiresAt(Instant.now().minusSeconds(1));
         when(guests.findByTokenHash(anyString())).thenReturn(Optional.of(guest));
         assertThrows(BadCredentialsException.class, () -> service.authenticate("x".repeat(43)));
     }
+    @Test void oldGuestWithoutAgeAttestationCannotEnterOrClaim() {
+        var guest = new GuestSession(); guest.setId("id"); guest.setDisplayName("Visitor");
+        guest.setExpiresAt(Instant.now().plusSeconds(600)); guest.setAgeConfirmed18Plus(false);
+        when(guests.findByTokenHash(anyString())).thenReturn(Optional.of(guest));
+        when(guests.findById("id")).thenReturn(Optional.of(guest));
+        when(guests.findForClaim(anyString())).thenReturn(Optional.of(guest));
+        assertThrows(BadCredentialsException.class, () -> service.authenticate("x".repeat(43)));
+        assertThrows(BadCredentialsException.class,
+                () -> service.resolve(new GuestSessionService.GuestPrincipal("id")));
+        assertThrows(BadCredentialsException.class, () -> service.claim("x".repeat(43), "alice"));
+    }
     @Test void claimMigratesBlocksAndCannotBeClaimedByAnotherAccount() {
-        var guest = new GuestSession(); guest.setId("id"); guest.setExpiresAt(Instant.now().plusSeconds(600));
+        var guest = new GuestSession(); guest.setId("id"); guest.setExpiresAt(Instant.now().plusSeconds(600)); guest.setAgeConfirmed18Plus(true);
         var alice = new User(); alice.setPublicId("alice-id"); alice.setUsername("alice");
         when(guests.findForClaim(anyString())).thenReturn(Optional.of(guest));
         when(users.findByUsername("alice")).thenReturn(Optional.of(alice));

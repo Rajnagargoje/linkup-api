@@ -12,7 +12,7 @@ import java.util.Map;
 
 @RestController @RequestMapping("/api/random") @RequiredArgsConstructor
 public class GuestSessionController {
-    public record StartGuest(String displayName) {}
+    public record StartGuest(String displayName, Boolean ageConfirmed18Plus) {}
     public record ClaimGuest(String guestToken) {}
     private final GuestSessionService guests;
     private final RandomChatService randomChat;
@@ -23,7 +23,7 @@ public class GuestSessionController {
         // Do not trust a client-supplied forwarding header as a rate-limit identity.
         if (!limiter.tryConsume("guest-create:" + http.getRemoteAddr(), 20, 60_000))
             return ResponseEntity.status(429).body(Map.of("message", "Too many attempts. Please try again in a minute."));
-        return ResponseEntity.ok(guests.create(request.displayName()));
+        return ResponseEntity.ok(guests.create(request.displayName(), request.ageConfirmed18Plus()));
     }
     @PostMapping("/claim")
     public Map<String, String> claim(@RequestBody ClaimGuest request, Principal principal) {

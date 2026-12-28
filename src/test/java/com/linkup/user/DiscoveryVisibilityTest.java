@@ -49,10 +49,10 @@ class DiscoveryVisibilityTest {
     @Test void peopleHidesSelfBlockedAndReportedButKeepsOtherPeople() {
         User me = user(1, "me"), blocked = user(2, "blocked"), reported = user(3, "reported"), friend = user(4, "friend");
         when(users.findByUsername("me")).thenReturn(Optional.of(me));
-        when(users.findByIsActiveTrueAndIsBannedFalseAndIsDeletedFalse(any(Pageable.class)))
+        when(users.findByLocationVisibleTrueAndIsActiveTrueAndIsBannedFalseAndIsDeletedFalse(any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(me, blocked, reported, friend)));
-        when(blocks.blocks("u:me", "u:blocked")).thenReturn(true);
-        when(reports.existsByReporterAndTarget("u:me", "u:reported")).thenReturn(true);
+        when(blocks.blockedTargets(eq("u:me"), anyCollection())).thenReturn(List.of("u:blocked"));
+        when(reports.reportedTargets(eq("u:me"), anyCollection())).thenReturn(List.of("u:reported"));
         var result = new DiscoveryController(users, policy).discover(() -> "me", 0);
         assertEquals(List.of("friend"), result.stream().map(person -> person.getPublicId()).toList());
     }
@@ -63,10 +63,11 @@ class DiscoveryVisibilityTest {
         inactive.setIsActive(false);
         when(users.findByUsername("me")).thenReturn(Optional.of(me));
         when(connections.findConnectedUserIds(1L, ConnectionStatus.ACCEPTED)).thenReturn(List.of(4L));
-        when(users.findByLocationVisibleTrueAndLatitudeIsNotNullAndLongitudeIsNotNullAndIsDeletedFalseAndIsBannedFalse())
+        when(users.findNearbyCandidates(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Pageable.class)))
             .thenReturn(List.of(me, blocked, reported, friend, stranger, inactive));
-        when(blocks.blocks("u:me", "u:blocked")).thenReturn(true);
-        when(reports.existsByReporterAndTarget("u:me", "u:reported")).thenReturn(true);
+        when(blocks.blockedTargets(eq("u:me"), anyCollection())).thenReturn(List.of("u:blocked"));
+        when(reports.reportedTargets(eq("u:me"), anyCollection())).thenReturn(List.of("u:reported"));
+        when(connections.findByPairKeyIn(anyCollection())).thenReturn(List.of());
         var result = new LocationServiceImpl(users, connections, policy).getNearbyPeople("me", 10);
         assertEquals(List.of("stranger"), result.stream().map(person -> person.getPublicId()).toList());
     }
@@ -88,9 +89,9 @@ class DiscoveryVisibilityTest {
                 1L, ConnectionStatus.ACCEPTED
         )).thenReturn(List.of());
 
-        when(users
-                .findByLocationVisibleTrueAndLatitudeIsNotNullAndLongitudeIsNotNullAndIsDeletedFalseAndIsBannedFalse())
+        when(users.findNearbyCandidates(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Pageable.class)))
                 .thenReturn(List.of(outside, farther, me, near));
+        when(connections.findByPairKeyIn(anyCollection())).thenReturn(List.of());
 
         var result = new LocationServiceImpl(users, connections, policy)
                 .getNearbyPeople("me", 10);

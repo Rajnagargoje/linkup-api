@@ -19,7 +19,8 @@ public class CloudinaryPhotoStorage {
     public String store(MultipartFile file) throws IOException {
         var result = cloudinary.uploader().upload(file.getBytes(), Map.of(
             "resource_type", "image", "public_id", FOLDER + UUID.randomUUID(),
-            "overwrite", false, "allowed_formats", new String[]{"jpg", "jpeg", "png", "webp"}));
+            "overwrite", false, "allowed_formats", new String[]{"jpg", "jpeg", "png", "webp"},
+            "transformation", "w_1080,h_1080,c_limit,q_auto:good,f_auto"));
         Object url = result.get("secure_url");
         if (!(url instanceof String value) || !value.startsWith("https://res.cloudinary.com/"))
             throw new IOException("Image provider did not return an HTTPS delivery URL.");

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +39,7 @@ public class EmailVerificationService {
     // without pulling in a second hashing library for a 6-digit number.
     private final PasswordEncoder passwordEncoder;
     private final TransactionalEmailSender mailSender;
+    private final TaskExecutor taskExecutor;
 
     @Value("${app.mail.from:no-reply@linkup.app}")
     private String fromAddress;
@@ -85,7 +87,21 @@ public class EmailVerificationService {
         record.setConsumed(false);
         codeRepository.save(record);
 
-        sendEmail(user.getEmail(), code);
+        String email = user.getEmail();
+        Runnable deliver = () -> {
+            try { sendEmail(email, code); }
+            catch (RuntimeException failure) {
+                logger.error("Async verification email failed: {}", failure.getClass().getSimpleName());
+            }
+        };
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { taskExecutor.execute(deliver); }
+                    });
+        } else {
+            taskExecutor.execute(deliver);
+        }
     }
 
     @Transactional

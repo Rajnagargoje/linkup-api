@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: linkup-api:prod
+    container_name: linkup-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: "8081"
+    ports:
+      # Caddy on the VM is the only public entry point.
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      # Actuator is present at /actuator/health; the slim JRE image has no
+      # curl/wget, so use a TCP probe that needs no extra packages.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081'"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

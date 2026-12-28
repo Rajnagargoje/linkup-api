@@ -398,12 +398,17 @@ public class RandomChatService {
     }
     private void emitMatch(Member member, Match match, String type) {
         var self = identities.resolve(member.principal()); var other = identities.resolve(match.other(member).principal());
-        emit(member, event(type, "matchId", match.id(), "partner", other.displayName(), "partnerKind", "HUMAN", "partnerGuest", other.guest(),
+        emit(member, event(type, "matchId", match.id(), "partner", other.displayName(),
+            "partnerKind", other.guest() ? "GUEST" : "HUMAN", "partnerGuest", other.guest(),
+            "isAi", false, "aiCompanion", false,
+            "identityLabel", other.guest() ? "Guest" : "Registered member",
             "selfId", self.key(), "partnerId", other.key(), "partnerPublicId", other.publicId(),
             "sharedInterests", member.preferences().interests().stream().filter(match.other(member).preferences().interests()::contains).toList()));
     }
     private void emitAiMatch(Member member, AiSession ai) {
-        emit(member, event("MATCHED", "matchId", ai.id, "partner", ai.persona.name(), "partnerKind", "AI", "partnerId", "ai:" + ai.persona.id(),
+        emit(member, event("MATCHED", "matchId", ai.id, "partner", ai.persona.name(), "partnerKind", "AI",
+            "partnerGuest", false, "isAi", true, "aiCompanion", true,
+            "identityLabel", "AI companion — fictional character", "partnerId", "ai:" + ai.persona.id(),
             "personaId", ai.persona.id(), "personaColor", ai.persona.color(), "personaProfile", ai.persona.profileLabel(), "selfId", key(member), "saved", ai.saved,
             "messages", List.copyOf(ai.history), "searching", waiting.containsKey(member.sessionId()), "retryReply", ai.failed));
     }

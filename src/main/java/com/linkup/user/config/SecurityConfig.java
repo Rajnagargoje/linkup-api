@@ -2,13 +2,6 @@ package com.linkup.user.config;
 
 
 import com.linkup.user.filter.JwtAuthFilter;
-import io.swagger.v3.oas.models.Components;
-import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.info.Contact;
-import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
-import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,8 +38,8 @@ public class SecurityConfig {
     private final CustomAuthenticationEntryPoint customAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
 
-//    @Value("${cors.allowed-origins:http://localhost:5173}")
-//    private String allowedOrigins;
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:}")
+    private String allowedOrigins;
 
     @Autowired
     public SecurityConfig(@Lazy JwtAuthFilter jwtAuthFilter, @Lazy UserDetailsService userDetailsService, CustomAuthenticationEntryPoint customAuthenticationEntryPoint,
@@ -55,22 +48,6 @@ public class SecurityConfig {
         this.userDetailsService = userDetailsService;
         this.customAuthenticationEntryPoint = customAuthenticationEntryPoint;
         this.customAccessDeniedHandler = customAccessDeniedHandler;
-    }
-
-    private SecurityScheme createAPIKeyScheme() {
-        logger.info("Creating API key scheme for JWT authentication");
-        return new SecurityScheme().type(SecurityScheme.Type.HTTP).bearerFormat("JWT").scheme("bearer");
-    }
-
-    @Bean
-    public OpenAPI openAPI() {
-        logger.info("Configuring OpenAPI documentation");
-        return new OpenAPI().addSecurityItem(new SecurityRequirement().addList("Bearer Authentication"))
-                .components(new Components().addSecuritySchemes("Bearer Authentication", createAPIKeyScheme()))
-                .info(new Info().title("LINKUP - RANDOM CHAT APPLICATION").description("Strangers can connect and chat here.").version("1.0")
-                        .contact(new Contact().name("Ganesh").email("gn7057@gmail.com")
-                                .url("Upcoming"))
-                        .license(new License().name("License of API").url("Coming soon")));
     }
 
     @Bean
@@ -82,8 +59,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(
                         auth -> auth
                                 .requestMatchers("/api/moderation/**").hasAuthority("ADMIN")
-                                .requestMatchers("/swagger-ui/**", "/swagger-resources/*", "/v3/api-docs/**",
-                                        "/api/user/register", "/api/user/login", "/api/user/check-username",
+                                .requestMatchers("/api/user/register", "/api/user/login", "/api/user/check-username",
                                         "/api/auth/session/login", "/api/auth/session/register",
                                         "/api/auth/session/refresh", "/api/auth/session/logout",
                                         "/api/random/guest", "/actuator/health", "/actuator/health/**",
@@ -131,16 +107,21 @@ public class SecurityConfig {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOriginPatterns(List.of(
-                "http://localhost",
-                "http://localhost:*",
-                "https://localhost",
-                "https://localhost:*",
-                "capacitor://localhost",
-                "http://127.0.0.1",
-                "http://127.0.0.1:*",
-                "http://192.168.*.*:*"
-        ));
+        // Production origins come from CORS_ALLOWED_ORIGINS (exact origins,
+        // comma-separated). Only when unset do local-dev patterns apply, so a
+        // configured deployment never silently allows LAN/localhost origins.
+        java.util.List<String> configured = allowedOrigins == null ? List.of()
+                : java.util.Arrays.stream(allowedOrigins.split(","))
+                        .map(String::strip).filter(s -> !s.isBlank()).toList();
+        if (configured.isEmpty()) {
+            configuration.setAllowedOriginPatterns(List.of(
+                    "http://localhost", "http://localhost:*",
+                    "https://localhost", "https://localhost:*",
+                    "capacitor://localhost",
+                    "http://127.0.0.1", "http://127.0.0.1:*"));
+        } else {
+            configuration.setAllowedOrigins(configured);
+        }
 
         configuration.setAllowedMethods(List.of(
                 "GET",
