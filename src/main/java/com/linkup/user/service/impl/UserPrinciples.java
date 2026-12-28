@@ -33,7 +33,7 @@ public class UserPrinciples implements UserDetails {
         this.password = user.getPassword();
         this.authorities = List.of(new SimpleGrantedAuthority(user.getRole().name()));
         this.active = Boolean.TRUE.equals(user.getIsActive());
-        this.banned = Boolean.TRUE.equals(user.getIsBanned());
+        this.banned = user.isCurrentlyBanned();
         this.deleted = Boolean.TRUE.equals(user.getIsDeleted());
         this.lockedUntil = user.getLockedUntil();
         this.tokenVersion = user.getTokenVersion();
